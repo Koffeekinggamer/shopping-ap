@@ -1,0 +1,545 @@
+/* Domus Shopping — dynamic responsive theme
+   Breakpoints: phone (<640) · tablet (640–1023) · desktop (≥1024)
+   Fluid type/spacing via clamp(); tokens re-tune per breakpoint.
+*/
+
+/* ── Design tokens (phone defaults) ─────────────────────────────── */
+:root {
+  --bg: #c5cbef;
+  --bg-deep: #b4bce8;
+  --ink: #1a1f4a;
+  --ink-soft: #2e3568;
+  --muted: #4a5280;
+  --card: #f7f8ff;
+  --card-border: #9aa3d9;
+  --accent: #2f3680;
+  --accent-hover: #1e245c;
+  --pill-bg: #e4e8fa;
+  --pill-ink: #252b5c;
+  --done: #5a618c;
+  --hero-from: #2a3178;
+  --hero-mid: #4a55a8;
+  --hero-to: #8b93d6;
+  --hero-sub: #e8ebff;
+  --shadow: 0 2px 10px rgba(30, 36, 92, 0.1);
+  --shadow-hero: 0 6px 18px rgba(30, 36, 92, 0.22);
+
+  --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Fluid scale — phone-first, grows with viewport */
+  --space-1: clamp(0.25rem, 0.8vw, 0.4rem);
+  --space-2: clamp(0.5rem, 1.4vw, 0.75rem);
+  --space-3: clamp(0.75rem, 2vw, 1.1rem);
+  --space-4: clamp(1rem, 2.6vw, 1.5rem);
+  --space-5: clamp(1.25rem, 3.2vw, 2rem);
+
+  --pad-x: clamp(0.7rem, 3.2vw, 2rem);
+  --pad-y: clamp(0.6rem, 2vw, 1.25rem);
+  --content-max: min(100%, 42rem);
+  --radius: clamp(12px, 2.2vw, 16px);
+  --radius-sm: clamp(10px, 1.8vw, 12px);
+  --touch: clamp(44px, 7vw, 48px);
+  --border-w: 1.5px;
+
+  --fs-caption: clamp(0.75rem, 0.7rem + 0.35vw, 0.875rem);
+  --fs-body: clamp(0.95rem, 0.9rem + 0.35vw, 1.05rem);
+  --fs-label: clamp(0.88rem, 0.84rem + 0.25vw, 0.98rem);
+  --fs-h3: clamp(1.05rem, 0.95rem + 0.55vw, 1.3rem);
+  --fs-h2: clamp(1.15rem, 1rem + 0.7vw, 1.45rem);
+  --fs-h1: clamp(1.3rem, 1.1rem + 1vw, 1.85rem);
+  --fs-metric: clamp(1.2rem, 1.05rem + 0.7vw, 1.55rem);
+  --fs-item: clamp(1rem, 0.95rem + 0.35vw, 1.15rem);
+  --fs-tab: clamp(0.88rem, 0.84rem + 0.3vw, 1rem);
+  --fs-input: 16px; /* ≥16px avoids iOS zoom; tablet+ can stay 16 */
+
+  --lh-tight: 1.2;
+  --lh-body: 1.45;
+  --track-tight: -0.02em;
+  --track-body: 0.01em;
+}
+
+/* Tablet: wider column, slightly airier */
+@media (min-width: 640px) {
+  :root {
+    --content-max: min(100%, 48rem);
+    --touch: 46px;
+    --fs-input: 16px;
+  }
+}
+
+/* Large tablet / small laptop */
+@media (min-width: 768px) {
+  :root {
+    --content-max: min(100%, 52rem);
+    --pad-x: clamp(1.1rem, 3vw, 2.25rem);
+  }
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+  :root {
+    --content-max: min(100%, 58rem);
+    --touch: 44px;
+    --fs-input: 15px;
+  }
+}
+
+/* Wide desktop */
+@media (min-width: 1280px) {
+  :root {
+    --content-max: min(100%, 64rem);
+  }
+}
+
+/* Prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Base ───────────────────────────────────────────────────────── */
+html, body, [class*="css"] {
+  font-family: var(--font) !important;
+  color: var(--ink) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stAppViewContainer"] > .main {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%) !important;
+  color: var(--ink) !important;
+}
+
+[data-testid="stHeader"] {
+  background: transparent !important;
+}
+
+[data-testid="stToolbar"] {
+  right: var(--space-2);
+}
+
+/* Dynamic content width + gutters */
+.block-container,
+[data-testid="stMainBlockContainer"] {
+  padding-top: var(--pad-y) !important;
+  padding-bottom: clamp(3.5rem, 12vh, 6rem) !important;
+  padding-left: var(--pad-x) !important;
+  padding-right: var(--pad-x) !important;
+  max-width: var(--content-max) !important;
+  width: 100% !important;
+}
+
+/* Fluid type */
+h1, h2, h3,
+.stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
+  color: var(--ink) !important;
+  font-weight: 700 !important;
+  letter-spacing: var(--track-tight) !important;
+  line-height: var(--lh-tight) !important;
+}
+
+h1, .stMarkdown h1 { font-size: var(--fs-h1) !important; }
+h2, .stMarkdown h2 { font-size: var(--fs-h2) !important; }
+h3, .stMarkdown h3 { font-size: var(--fs-h3) !important; }
+
+.stMarkdown p,
+.stText,
+label {
+  letter-spacing: var(--track-body);
+  line-height: var(--lh-body);
+}
+
+.stMarkdown p {
+  color: var(--ink-soft) !important;
+  font-size: var(--fs-body) !important;
+}
+
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+.stCaption {
+  color: var(--muted) !important;
+  font-size: var(--fs-caption) !important;
+  line-height: 1.35 !important;
+}
+
+/* ── Controls ───────────────────────────────────────────────────── */
+.stTextInput input,
+.stTextArea textarea,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"] > div,
+.stMultiSelect div[data-baseweb="select"] > div,
+.stDateInput input {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: var(--border-w) solid var(--card-border) !important;
+  border-radius: var(--radius-sm) !important;
+  min-height: var(--touch) !important;
+  font-size: var(--fs-input) !important;
+}
+
+.stTextInput label,
+.stTextArea label,
+.stNumberInput label,
+.stSelectbox label,
+.stMultiSelect label,
+.stDateInput label,
+.stCheckbox label,
+.stRadio label,
+.stFileUploader label {
+  color: var(--ink) !important;
+  font-weight: 600 !important;
+  font-size: var(--fs-label) !important;
+}
+
+.stButton > button {
+  min-height: var(--touch) !important;
+  border-radius: var(--radius-sm) !important;
+  font-weight: 650 !important;
+  font-size: var(--fs-body) !important;
+  letter-spacing: var(--track-body) !important;
+  border: none !important;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.stButton > button[kind="primary"],
+.stButton > button[data-testid="baseButton-primary"] {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+.stButton > button[kind="primary"]:hover {
+  background: var(--accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.stButton > button[kind="secondary"],
+.stButton > button:not([kind="primary"]) {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: var(--border-w) solid var(--card-border) !important;
+}
+
+.stFormSubmitButton > button {
+  min-height: var(--touch) !important;
+  width: 100% !important;
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border-radius: var(--radius-sm) !important;
+  font-weight: 650 !important;
+  font-size: var(--fs-body) !important;
+}
+
+/* Tablet+: primary actions can sit inline a bit more comfortably */
+@media (min-width: 768px) {
+  .stFormSubmitButton > button {
+    max-width: 20rem;
+  }
+}
+
+/* ── Tabs: scroll on phone, roomier on tablet+ ──────────────────── */
+[data-testid="stTabs"] [role="tablist"] {
+  gap: var(--space-1);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-bottom: var(--space-2);
+}
+
+[data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-testid="stTabs"] button[role="tab"] {
+  color: var(--ink-soft) !important;
+  font-weight: 600 !important;
+  font-size: var(--fs-tab) !important;
+  padding: clamp(0.55rem, 1.5vw, 0.75rem) clamp(0.7rem, 2vw, 1.1rem) !important;
+  white-space: nowrap;
+  min-height: var(--touch);
+}
+
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+  color: var(--ink) !important;
+  font-weight: 750 !important;
+}
+
+@media (min-width: 768px) {
+  [data-testid="stTabs"] [role="tablist"] {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: var(--space-2);
+  }
+}
+
+/* ── Metrics ────────────────────────────────────────────────────── */
+div[data-testid="stMetric"] {
+  background: var(--card);
+  border: var(--border-w) solid var(--card-border);
+  border-radius: var(--radius);
+  padding: clamp(0.45rem, 1.2vw, 0.75rem) clamp(0.55rem, 1.4vw, 0.9rem);
+  box-shadow: var(--shadow);
+}
+
+div[data-testid="stMetric"] label {
+  color: var(--muted) !important;
+  font-size: var(--fs-caption) !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em !important;
+}
+
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+  color: var(--ink) !important;
+  font-size: var(--fs-metric) !important;
+  font-weight: 750 !important;
+}
+
+/* Column gutters scale with viewport */
+[data-testid="stHorizontalBlock"] {
+  gap: clamp(0.4rem, 1.5vw, 1rem) !important;
+  flex-wrap: wrap;
+}
+
+/* On very narrow phones, let stacked blocks breathe */
+@media (max-width: 419px) {
+  [data-testid="stHorizontalBlock"] {
+    gap: 0.35rem !important;
+  }
+}
+
+/* ── Surfaces ───────────────────────────────────────────────────── */
+[data-testid="stExpander"] {
+  background: var(--card) !important;
+  border: var(--border-w) solid var(--card-border) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow);
+}
+
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] p,
+[data-testid="stExpander"] span {
+  color: var(--ink) !important;
+}
+
+[data-testid="stForm"] {
+  background: var(--card);
+  border: var(--border-w) solid var(--card-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  box-shadow: var(--shadow);
+}
+
+[data-testid="stAlert"] {
+  border-radius: var(--radius-sm) !important;
+}
+
+.stCheckbox {
+  min-height: calc(var(--touch) * 0.85);
+  display: flex;
+  align-items: center;
+}
+
+.stCheckbox label p {
+  color: var(--ink) !important;
+  font-size: var(--fs-body) !important;
+}
+
+[data-testid="stDataFrame"] {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: var(--border-w) solid var(--card-border);
+  max-width: 100%;
+}
+
+/* Tables scroll horizontally on narrow screens */
+[data-testid="stDataFrame"] > div {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-testid="stCameraInput"],
+[data-testid="stFileUploader"] {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  border: var(--border-w) solid var(--card-border);
+}
+
+/* Camera preview: full width phone, constrained tablet+ */
+[data-testid="stCameraInput"] img,
+[data-testid="stImage"] img {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 768px) {
+  [data-testid="stCameraInput"] {
+    max-width: 28rem;
+  }
+}
+
+/* ── Hero ───────────────────────────────────────────────────────── */
+.domus-hero {
+  background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%);
+  color: #ffffff;
+  padding: clamp(0.9rem, 2.5vw, 1.35rem) clamp(1rem, 2.8vw, 1.5rem);
+  border-radius: clamp(14px, 2.5vw, 18px);
+  margin-bottom: var(--space-3);
+  box-shadow: var(--shadow-hero);
+}
+
+.domus-hero h1 {
+  color: #ffffff !important;
+  margin: 0 !important;
+  font-size: var(--fs-h1) !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+}
+
+.domus-hero p {
+  margin: 0.4rem 0 0 !important;
+  color: var(--hero-sub) !important;
+  font-size: var(--fs-body) !important;
+  line-height: 1.35 !important;
+  letter-spacing: var(--track-body) !important;
+  opacity: 1 !important;
+  max-width: 40rem;
+}
+
+/* ── List cards ─────────────────────────────────────────────────── */
+.list-card {
+  background: var(--card);
+  border: var(--border-w) solid var(--card-border);
+  border-radius: var(--radius);
+  padding: clamp(0.65rem, 1.6vw, 0.95rem) clamp(0.75rem, 1.8vw, 1.05rem);
+  margin: 0 0 var(--space-2) 0;
+  box-shadow: var(--shadow);
+  min-height: var(--touch);
+}
+
+.list-card.done {
+  opacity: 0.72;
+  background: #eef0fa;
+}
+
+.list-card .item-title {
+  color: var(--ink);
+  font-size: var(--fs-item);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin: 0;
+  word-break: break-word;
+}
+
+.list-card.done .item-title {
+  color: var(--done);
+  text-decoration: line-through;
+  font-weight: 600;
+}
+
+.list-card .item-meta {
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  line-height: 1.35;
+  margin-top: 0.3rem;
+  word-break: break-word;
+}
+
+.source-pill {
+  display: inline-block;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  border-radius: 999px;
+  padding: 0.18rem 0.6rem;
+  font-size: clamp(0.68rem, 0.65rem + 0.2vw, 0.78rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin-top: 0.4rem;
+}
+
+/* Checklist row: keep checkbox aligned with card */
+div[data-testid="stHorizontalBlock"]:has(.list-card) {
+  align-items: stretch;
+}
+
+/* ── Radio chips ────────────────────────────────────────────────── */
+div[role="radiogroup"] {
+  flex-wrap: wrap !important;
+  gap: var(--space-2) !important;
+}
+
+div[role="radiogroup"] label {
+  background: var(--card) !important;
+  border: var(--border-w) solid var(--card-border) !important;
+  border-radius: 999px !important;
+  padding: 0.4rem 0.85rem !important;
+  min-height: calc(var(--touch) * 0.85);
+}
+
+/* ── Chrome: hide clutter on touch / show lightly on desktop ────── */
+footer {
+  visibility: hidden;
+}
+
+#MainMenu {
+  visibility: hidden;
+}
+
+@media (min-width: 1024px) {
+  #MainMenu {
+    visibility: visible;
+  }
+}
+
+/* Safe area for notched phones */
+@supports (padding: max(0px)) {
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-left: max(var(--pad-x), env(safe-area-inset-left)) !important;
+    padding-right: max(var(--pad-x), env(safe-area-inset-right)) !important;
+    padding-bottom: max(clamp(3.5rem, 12vh, 6rem), env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Landscape phone: slightly tighter vertical rhythm */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --pad-y: 0.45rem;
+  }
+  .domus-hero {
+    padding: 0.65rem 1rem;
+    margin-bottom: 0.5rem;
+  }
+  .domus-hero p {
+    display: none; /* reclaim vertical space in landscape */
+  }
+}
+
+/* High-DPI / fine pointer (mouse): slightly denser */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  :root {
+    --touch: 40px;
+  }
+  .stButton > button:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Coarse pointer (fingers): keep generous targets */
+@media (pointer: coarse) {
+  :root {
+    --touch: max(48px, var(--touch));
+  }
+}

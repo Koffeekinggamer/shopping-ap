@@ -12,7 +12,22 @@ A household shopping app for **Domus** — turn purchase receipts into smart res
 - **Carryover** — unchecked items auto-add to the next generated list; quantities stack if the algorithm also wants more of the same item
 - **Recipes** — save ingredients and optionally fold them into a generated list
 
-## Quick start
+## Live beta (Fly.io)
+
+| | |
+|--|--|
+| **URL** | https://domus-shopping.fly.dev |
+| **Login** | `Domus` / `1208` |
+| **Data** | Persistent volume `/data` (lists, receipts, recipes) |
+
+Redeploy from this Mac:
+
+```bash
+cd ~/shopping-ap
+fly deploy
+```
+
+## Quick start (local)
 
 ```bash
 cd ~/shopping-ap

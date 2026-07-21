@@ -1,0 +1,35 @@
+# Domus Shopping — beta on Fly.io
+# App: https://domus-shopping.fly.dev
+
+app = 'domus-shopping'
+primary_region = 'iad'
+
+[build]
+
+[env]
+  SHOPPING_DATA_DIR = '/data'
+  SHOPPING_DB_PATH = '/data/shopping.db'
+  STREAMLIT_SERVER_HEADLESS = 'true'
+  STREAMLIT_BROWSER_GATHER_USAGE_STATS = 'false'
+  STREAMLIT_SERVER_PORT = '8501'
+  STREAMLIT_SERVER_ADDRESS = '0.0.0.0'
+  # APP_USERNAME / APP_PASSWORD / XAI_API_KEY via: fly secrets set
+
+[http_service]
+  internal_port = 8501
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ['app']
+
+[[mounts]]
+  source = 'shopping_data'
+  destination = '/data'
+  initial_size = '1gb'
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 512

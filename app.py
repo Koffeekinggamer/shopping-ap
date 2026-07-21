@@ -5,6 +5,7 @@ Login: Domus / 1208 (override with APP_USERNAME / APP_PASSWORD).
 
 from __future__ import annotations
 
+import html
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -24,42 +25,11 @@ st.set_page_config(
     page_title="Domus Shopping",
     page_icon="🛒",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-# Soft household styling
-st.markdown(
-    """
-    <style>
-    .block-container { padding-top: 1.2rem; max-width: 1100px; }
-    div[data-testid="stMetric"] {
-        background: #f7f4ef;
-        border: 1px solid #e8e0d4;
-        border-radius: 12px;
-        padding: 0.6rem 0.8rem;
-    }
-    .domus-hero {
-        background: linear-gradient(135deg, #2f5d50 0%, #3d7a68 55%, #c4a574 100%);
-        color: #fff;
-        padding: 1.1rem 1.3rem;
-        border-radius: 16px;
-        margin-bottom: 1rem;
-    }
-    .domus-hero h1 { color: #fff !important; margin: 0; font-size: 1.6rem; }
-    .domus-hero p { margin: 0.35rem 0 0; opacity: 0.92; }
-    .source-pill {
-        display: inline-block;
-        background: #eef6f2;
-        color: #2f5d50;
-        border-radius: 999px;
-        padding: 0.1rem 0.55rem;
-        font-size: 0.78rem;
-        margin-right: 0.25rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+_THEME_CSS = (ROOT / "static" / "theme.css").read_text(encoding="utf-8")
+st.markdown(f"<style>\n{_THEME_CSS}\n</style>", unsafe_allow_html=True)
 
 
 def _init() -> None:
@@ -93,11 +63,15 @@ def login_page() -> None:
             )
             submitted = st.form_submit_button("Enter", use_container_width=True, type="primary")
             if submitted:
-                if user.strip() == APP_USERNAME and pw == APP_PASSWORD:
+                # Username is case-insensitive; strip whitespace on both fields
+                ok_user = user.strip().lower() == APP_USERNAME.strip().lower()
+                ok_pw = pw.strip() == APP_PASSWORD.strip()
+                if ok_user and ok_pw:
                     st.session_state.authenticated = True
                     st.rerun()
                 else:
                     st.error("That username or password doesn’t match.")
+                    st.caption("Hint: username **Domus** (any capitalization) · password **1208**")
 
 
 def save_upload(file_bytes: bytes, suffix: str = ".jpg") -> Path:
@@ -122,37 +96,50 @@ def render_checklist(active: dict) -> None:
     c3.metric("Total", len(items))
 
     st.caption(
-        "Check items as you shop. **Unchecked items automatically carry into the next "
-        "Generate List** — and quantities stack if history also says you need more."
+        "Tap to check off. Unchecked items carry into the next Generate List "
+        "(quantities stack if history also wants more)."
     )
 
     for item in items:
-        cols = st.columns([0.08, 0.52, 0.12, 0.28])
         key = f"chk_{active['id']}_{item['id']}"
-        checked = cols[0].checkbox(
-            "done",
-            value=bool(item["checked"]),
-            key=key,
-            label_visibility="collapsed",
-        )
+        unit = f" {item['unit']}" if item.get("unit") else ""
+        qty = item.get("quantity")
+        qty_txt = f"{qty:g}{unit}" if qty else ""
+        title = item["name"]
+        if qty_txt:
+            title = f"{item['name']} · {qty_txt}"
+        done_cls = "done" if item["checked"] else ""
+        reason = item.get("reason") or ""
+        src = item.get("source") or ""
+        title_h = html.escape(title)
+        reason_h = html.escape(reason)
+        src_h = html.escape(src)
+
+        # Mobile card: checkbox + title on one row, meta underneath
+        left, right = st.columns([0.14, 0.86])
+        with left:
+            checked = st.checkbox(
+                "done",
+                value=bool(item["checked"]),
+                key=key,
+                label_visibility="collapsed",
+            )
+        with right:
+            meta = f"<div class='item-meta'>{reason_h}</div>" if reason_h else ""
+            pill = f"<span class='source-pill'>{src_h}</span>" if src_h else ""
+            st.markdown(
+                f"""
+                <div class="list-card {done_cls}">
+                  <div class="item-title">{title_h}</div>
+                  {meta}
+                  {pill}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
         if checked != bool(item["checked"]):
             db.set_item_checked(int(item["id"]), checked)
             st.rerun()
-
-        label = item["name"]
-        if item.get("quantity"):
-            unit = f" {item['unit']}" if item.get("unit") else ""
-            label = f"**{item['name']}** — {item['quantity']:g}{unit}"
-        else:
-            label = f"**{item['name']}**"
-        if item["checked"]:
-            cols[1].markdown(f"~~{label}~~")
-        else:
-            cols[1].markdown(label)
-
-        src = item.get("source") or ""
-        cols[2].markdown(f'<span class="source-pill">{src}</span>', unsafe_allow_html=True)
-        cols[3].caption(item.get("reason") or "")
 
 
 def tab_shopping_list() -> None:
