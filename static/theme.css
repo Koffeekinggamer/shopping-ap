@@ -216,6 +216,25 @@ label {
   width: 100%;
 }
 
+/* Username / password: outline the whole block (label + field). */
+.stApp:not(:has([role="tablist"])) [data-testid="stTextInput"],
+.stApp:not(:has([role="tablist"])) .stTextInput {
+  border: 2px solid var(--accent) !important;
+  border-radius: 14px !important;
+  padding: 0.55rem 0.7rem 0.65rem !important;
+  background: #f4f6ff !important;
+  margin: 0 0 0.75rem !important;
+}
+
+.stApp:not(:has([role="tablist"])) [data-testid="stTextInput"] [data-baseweb="input"],
+.stApp:not(:has([role="tablist"])) [data-testid="stTextInput"] [data-baseweb="base-input"],
+.stApp:not(:has([role="tablist"])) [data-testid="stTextInput"] input {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
 .stTextInput label,
 .stTextArea label,
 .stNumberInput label,
