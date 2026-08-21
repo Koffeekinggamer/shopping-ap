@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Receipt photos</title>
+  <style>
+    :root {
+      --ink: #1a1f4a;
+      --ink-soft: #2e3568;
+      --muted: #4a5280;
+      --card: #f7f8ff;
+      --border: #9aa3d9;
+      --accent: #2f3680;
+      --accent-hover: #1e245c;
+      --danger: #8b2d3a;
+      --ok: #2a6b4a;
+      --radius: 14px;
+      --touch: 48px;
+      --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background: transparent;
+    }
+    body { padding: 2px 2px 8px; }
+    .wrap { position: relative; display: flex; flex-direction: column; gap: 10px; }
+    .btn { touch-action: manipulation; }
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--touch);
+      padding: 0.7rem 0.9rem;
+      border-radius: 12px;
+      font-weight: 650;
+      font-size: 0.98rem;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      text-align: center;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn[disabled] { opacity: 0.5; pointer-events: none; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn.ghost { background: var(--card); }
+    .wide { grid-column: 1 / -1; }
+    input[type="file"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+    .status {
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      font-weight: 600;
+      min-height: 1.2em;
+    }
+    .status.error { color: var(--danger); font-weight: 700; }
+    .status.ok { color: var(--ok); }
+    .thumbs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 8px;
+    }
+    .thumb {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      background: #e8ebff;
+      aspect-ratio: 3 / 4;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb .n {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      background: rgba(26, 31, 74, 0.85);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .thumb button.remove {
+      position: absolute;
+      right: 4px;
+      top: 4px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: rgba(26, 31, 74, 0.88);
+      color: #fff;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .live-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .live-box.on { display: flex; }
+    video {
+      width: 100%;
+      max-height: 280px;
+      background: #111;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+    .live-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="hint">
+      Snap as many photos as you need (front, back, extra pages). Photos stay on this
+      phone until you tap <strong>Done — read receipts</strong>.
+    </p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="takeBtn">📷 Take photo</button>
+      <button type="button" class="btn ghost" id="libBtn">🖼️ From library</button>
+      <button type="button" class="btn ghost wide" id="liveBtn">🎥 Use live camera</button>
+    </div>
+    <input id="camInput" type="file" accept="image/*" capture="environment" />
+    <input id="libInput" type="file" accept="image/*,.heic,.heif" multiple />
+
+    <div class="live-box" id="liveBox">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="live-row">
+        <button type="button" class="btn primary" id="snapBtn">Capture frame</button>
+        <button type="button" class="btn ghost" id="flipBtn">Flip camera</button>
+      </div>
+      <button type="button" class="btn ghost" id="stopLiveBtn">Close live camera</button>
+    </div>
+
+    <div class="status" id="status">No photos yet.</div>
+    <div class="thumbs" id="thumbs"></div>
+    <button type="button" class="btn primary wide" id="doneBtn" disabled>Done — read receipts</button>
+  </div>
+
+  <script>
+    const MAX_PHOTOS = 8;
+    const MAX_SIDE = 1600;
+    const QUALITY = 0.72;
+
+    const photos = [];
+    let stream = null;
+    let facing = "environment";
+    let busy = false;
+    let sentNonce = null;
+
+    function sendMessage(type, data) {
+      const payload = Object.assign({ isStreamlitMessage: true, type: type }, data);
+      window.parent.postMessage(payload, "*");
+    }
+    function setReady() { sendMessage("streamlit:componentReady", { apiVersion: 1 }); }
+    function setHeight() {
+      const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, 240);
+      sendMessage("streamlit:setFrameHeight", { height: h + 8 });
+    }
+    function setValue(value) { sendMessage("streamlit:setComponentValue", { value: value }); }
+
+    const statusEl = document.getElementById("status");
+    const thumbsEl = document.getElementById("thumbs");
+    const doneBtn = document.getElementById("doneBtn");
+    const liveBox = document.getElementById("liveBox");
+    const video = document.getElementById("video");
+
+    function setStatus(text, kind) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (kind ? " " + kind : "");
+    }
+
+    function render() {
+      thumbsEl.innerHTML = "";
+      photos.forEach((p, i) => {
+        const wrap = document.createElement("div");
+        wrap.className = "thumb";
+        const img = document.createElement("img");
+        img.alt = "Receipt photo " + (i + 1);
+        img.src = "data:image/jpeg;base64," + p.data;
+        const n = document.createElement("div");
+        n.className = "n";
+        n.textContent = String(i + 1);
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "remove";
+        rm.setAttribute("aria-label", "Remove photo " + (i + 1));
+        rm.textContent = "×";
+        rm.addEventListener("click", () => {
+          photos.splice(i, 1);
+          render();
+        });
+        wrap.appendChild(img);
+        wrap.appendChild(n);
+        wrap.appendChild(rm);
+        thumbsEl.appendChild(wrap);
+      });
+      const n = photos.length;
+      doneBtn.disabled = n === 0 || busy;
+      if (!n) setStatus("No photos yet.");
+      else setStatus(n + " photo" + (n === 1 ? "" : "s") + " ready. Add more or tap Done.");
+      requestAnimationFrame(setHeight);
+    }
+
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Could not read this image."));
+        img.src = src;
+      });
+    }
+
+    async function bitmapFromFile(file) {
+      if (typeof createImageBitmap === "function") {
+        try {
+          return await createImageBitmap(file, { imageOrientation: "from-image" });
+        } catch (_) { /* fall through */ }
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        return await loadImageElement(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function drawToJpeg(source, maxSide, quality) {
+      const sw = source.videoWidth || source.naturalWidth || source.width;
+      const sh = source.videoHeight || source.naturalHeight || source.height;
+      if (!sw || !sh) throw new Error("Empty image.");
+      const scale = Math.min(1, maxSide / Math.max(sw, sh));
+      const w = Math.max(1, Math.round(sw * scale));
+      const h = Math.max(1, Math.round(sh * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      ctx.drawImage(source, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      const data = dataUrl.split(",")[1] || "";
+      return { data: data, width: w, height: h };
+    }
+
+    async function compressFile(file) {
+      const bmp = await bitmapFromFile(file);
+      try {
+        let out = drawToJpeg(bmp, MAX_SIDE, QUALITY);
+        if (out.data.length > 900000) out = drawToJpeg(bmp, 1280, 0.58);
+        return out;
+      } finally {
+        if (bmp && typeof bmp.close === "function") bmp.close();
+      }
+    }
+
+    async function addCompressed(result, name) {
+      if (photos.length >= MAX_PHOTOS) {
+        setStatus("Max " + MAX_PHOTOS + " photos. Remove one or tap Done.", "error");
+        return;
+      }
+      photos.push({
+        name: name || ("receipt-" + (photos.length + 1) + ".jpg"),
+        data: result.data,
+        width: result.width,
+        height: result.height,
+      });
+      render();
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f && f.size);
+      if (!files.length) return;
+      busy = true;
+      setStatus("Shrinking photo" + (files.length === 1 ? "" : "s") + "…");
+      try {
+        for (const file of files) {
+          if (photos.length >= MAX_PHOTOS) break;
+          try {
+            const compressed = await compressFile(file);
+            await addCompressed(compressed, file.name || "receipt.jpg");
+          } catch (err) {
+            setStatus((err && err.message) || "Could not use that photo. Try Take photo.", "error");
+          }
+        }
+      } finally {
+        busy = false;
+        render();
+      }
+    }
+
+    const camInput = document.getElementById("camInput");
+    const libInput = document.getElementById("libInput");
+    camInput.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      e.target.value = "";
+    });
+    libInput.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      e.target.value = "";
+    });
+    document.getElementById("takeBtn").addEventListener("click", () => camInput.click());
+    document.getElementById("libBtn").addEventListener("click", () => libInput.click());
+
+    async function startLive() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus("Live camera isn't available here. Use Take photo instead.", "error");
+        return;
+      }
+      stopLive();
+      const tryConstraints = [
+        { audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } } },
+        { audio: false, video: { facingMode: facing } },
+        { audio: false, video: true },
+      ];
+      let lastErr = null;
+      for (const c of tryConstraints) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(c);
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!stream) {
+        const msg = (lastErr && lastErr.name === "NotAllowedError")
+          ? "Camera permission denied. Use Take photo — it opens your phone camera."
+          : "Live camera failed. Use Take photo instead.";
+        setStatus(msg, "error");
+        return;
+      }
+      video.srcObject = stream;
+      liveBox.classList.add("on");
+      document.getElementById("liveBtn").textContent = "🎥 Live camera is on";
+      requestAnimationFrame(setHeight);
+    }
+
+    function stopLive() {
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      liveBox.classList.remove("on");
+      document.getElementById("liveBtn").textContent = "🎥 Use live camera";
+      requestAnimationFrame(setHeight);
+    }
+
+    document.getElementById("liveBtn").addEventListener("click", () => {
+      if (liveBox.classList.contains("on")) stopLive();
+      else startLive();
+    });
+    document.getElementById("stopLiveBtn").addEventListener("click", stopLive);
+    document.getElementById("flipBtn").addEventListener("click", () => {
+      facing = facing === "environment" ? "user" : "environment";
+      startLive();
+    });
+    document.getElementById("snapBtn").addEventListener("click", async () => {
+      if (!video.videoWidth) {
+        setStatus("Camera is still starting…", "error");
+        return;
+      }
+      try {
+        let out = drawToJpeg(video, MAX_SIDE, QUALITY);
+        if (out.data.length > 900000) out = drawToJpeg(video, 1280, 0.58);
+        await addCompressed(out, "live.jpg");
+      } catch (err) {
+        setStatus((err && err.message) || "Could not capture frame.", "error");
+      }
+    });
+
+    doneBtn.addEventListener("click", () => {
+      if (!photos.length || busy) return;
+      const nonce = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      sentNonce = nonce;
+      busy = true;
+      doneBtn.disabled = true;
+      setStatus("Sending " + photos.length + " compressed photo" + (photos.length === 1 ? "" : "s") + "…");
+      setValue({
+        done: true,
+        nonce: nonce,
+        photos: photos.map((p) => ({
+          name: p.name,
+          data: p.data,
+          width: p.width,
+          height: p.height,
+        })),
+      });
+      busy = false;
+      setStatus(photos.length + " photo" + (photos.length === 1 ? "" : "s") + " sent. Reading them next.");
+      doneBtn.disabled = photos.length === 0;
+    });
+
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || data.type !== "streamlit:render") return;
+      const args = data.args || {};
+      if (args.reset && args.reset !== sentNonce) {
+        /* parent can pass a new generation; keep photos unless told to clear */
+      }
+      if (args.clear) {
+        photos.splice(0, photos.length);
+        sentNonce = null;
+        stopLive();
+        render();
+      }
+      setHeight();
+    });
+
+    setReady();
+    render();
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(() => setHeight()).observe(document.body);
+    }
+    window.addEventListener("load", setHeight);
+  </script>
+</body>
+</html>

@@ -11,6 +11,7 @@ from typing import Any, Iterator, Optional
 
 from .config import DB_PATH, ensure_dirs
 from .normalize import display_name, normalize_name
+from .product_filter import is_restock_item, split_restock_items
 
 
 def _now() -> str:
@@ -104,6 +105,7 @@ def init_db() -> None:
                 ON shopping_list_items(checked);
             """
         )
+    purge_non_food_history()
 
 
 def row_to_dict(row: Optional[sqlite3.Row]) -> Optional[dict]:
@@ -113,6 +115,21 @@ def row_to_dict(row: Optional[sqlite3.Row]) -> Optional[dict]:
 
 
 # ── Receipts ──────────────────────────────────────────────────────────────
+
+
+def purge_non_food_history() -> int:
+    """Drop clothes and other non-grocery lines already stored in receipt history."""
+    deleted = 0
+    with connect() as conn:
+        rows = conn.execute("SELECT id, name FROM receipt_items").fetchall()
+        for row in rows:
+            if not is_restock_item(row["name"]):
+                conn.execute(
+                    "DELETE FROM receipt_items WHERE id = ?",
+                    (int(row["id"]),),
+                )
+                deleted += 1
+    return deleted
 
 
 def add_receipt(
@@ -125,6 +142,10 @@ def add_receipt(
     items: list[dict],
 ) -> int:
     created = _now()
+    items, skipped = split_restock_items(items)
+    if skipped:
+        skip_txt = "Skipped non-food: " + ", ".join(skipped[:12])
+        notes = f"{notes} {skip_txt}".strip() if notes else skip_txt
     with connect() as conn:
         cur = conn.execute(
             """

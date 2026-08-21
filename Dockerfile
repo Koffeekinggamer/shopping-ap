@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py ./
 COPY src ./src
 COPY static ./static
+COPY components ./components
 COPY .streamlit ./.streamlit
 
 ENV STREAMLIT_SERVER_HEADLESS=true \

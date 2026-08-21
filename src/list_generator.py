@@ -9,6 +9,7 @@ from typing import Any, Optional
 from . import db
 from .config import DEFAULT_INTERVAL_DAYS, MIN_HISTORY_PURCHASES, RESTOCK_THRESHOLD
 from .normalize import display_name, normalize_name
+from .product_filter import is_restock_item
 
 
 def _parse_day(value: str) -> Optional[date]:
@@ -43,6 +44,8 @@ def history_recommendations(today: Optional[date] = None) -> list[dict]:
     events = db.purchase_history()
     by_item: dict[str, list[dict]] = defaultdict(list)
     for ev in events:
+        if not is_restock_item(ev.get("name") or ""):
+            continue
         key = ev["normalized_name"] or normalize_name(ev["name"])
         if key:
             by_item[key].append(ev)
@@ -200,6 +203,7 @@ def generate_list(
     """Build recommendations, persist a new active shopping list, return details."""
     history_items = history_recommendations() if include_history else []
     carryover = db.get_unchecked_from_latest_list() if include_carryover else []
+    carryover = [c for c in carryover if is_restock_item(c.get("name") or "")]
     recipe_items: list[dict] = []
     if recipe_ids:
         recipe_items = db.get_recipe_ingredient_totals(recipe_ids)

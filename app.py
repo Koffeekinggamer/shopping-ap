@@ -6,6 +6,7 @@ Login: Domus / 1208 (override with APP_USERNAME / APP_PASSWORD).
 from __future__ import annotations
 
 import html
+import json
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -18,8 +19,11 @@ if str(ROOT) not in sys.path:
 
 from src import db
 from src.config import APP_PASSWORD, APP_USERNAME, UPLOADS_DIR, ensure_dirs
+from src.image_prep import decode_capture_photos, save_compressed_jpeg
 from src.list_generator import generate_list, history_recommendations
-from src.receipt_parser import parse_manual_lines, parse_receipt_image, vision_available
+from src.photo_capture import photo_capture_widget
+from src.product_filter import split_restock_items
+from src.receipt_parser import parse_manual_lines, parse_receipt_images, vision_available
 
 st.set_page_config(
     page_title="Domus Shopping",
@@ -41,6 +45,16 @@ def _init() -> None:
         st.session_state.parsed_draft = None
     if "draft_image_path" not in st.session_state:
         st.session_state.draft_image_path = None
+    if "draft_image_paths" not in st.session_state:
+        st.session_state.draft_image_paths = []
+    if "last_capture_nonce" not in st.session_state:
+        st.session_state.last_capture_nonce = None
+    if "capture_generation" not in st.session_state:
+        st.session_state.capture_generation = 0
+    if "list_version" not in st.session_state:
+        st.session_state.list_version = 0
+    if "generate_flash" not in st.session_state:
+        st.session_state.generate_flash = None
 
 
 def login_page() -> None:
@@ -77,9 +91,29 @@ def login_page() -> None:
 def save_upload(file_bytes: bytes, suffix: str = ".jpg") -> Path:
     ensure_dirs()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    path = UPLOADS_DIR / f"receipt-{stamp}{suffix}"
-    path.write_bytes(file_bytes)
+    path = UPLOADS_DIR / f"receipt-{stamp}.jpg"
+    save_compressed_jpeg(file_bytes, path)
     return path
+
+
+def _draft_image_path_value() -> str | None:
+    paths = list(st.session_state.get("draft_image_paths") or [])
+    if not paths and st.session_state.get("draft_image_path"):
+        paths = [st.session_state.draft_image_path]
+    if not paths:
+        return None
+    if len(paths) == 1:
+        return str(paths[0])
+    return json.dumps(paths)
+
+
+def _clear_photo_draft(*, reset_widget: bool = False) -> None:
+    st.session_state.parsed_draft = None
+    st.session_state.draft_image_path = None
+    st.session_state.draft_image_paths = []
+    if reset_widget:
+        st.session_state.capture_generation = int(st.session_state.capture_generation) + 1
+        st.session_state.last_capture_nonce = None
 
 
 def render_checklist(active: dict) -> None:
@@ -100,8 +134,9 @@ def render_checklist(active: dict) -> None:
         "(quantities stack if history also wants more)."
     )
 
+    version = int(st.session_state.get("list_version") or 0)
     for item in items:
-        key = f"chk_{active['id']}_{item['id']}"
+        key = f"chk_{version}_{active['id']}_{item['id']}"
         unit = f" {item['unit']}" if item.get("unit") else ""
         qty = item.get("quantity")
         qty_txt = f"{qty:g}{unit}" if qty else ""
@@ -144,9 +179,8 @@ def render_checklist(active: dict) -> None:
 
 def tab_shopping_list() -> None:
     st.subheader("Shopping list")
-    active = db.get_active_list()
 
-    with st.expander("Generate List settings", expanded=not active):
+    with st.expander("Generate List settings", expanded=True):
         include_history = st.checkbox(
             "Use purchase frequency from receipts",
             value=True,
@@ -171,14 +205,22 @@ def tab_shopping_list() -> None:
                 recipe_ids=recipe_ids or None,
             )
             if result.get("list_id"):
-                st.success(result["message"])
+                st.session_state.list_version = int(st.session_state.list_version) + 1
+                st.session_state.generate_flash = result["message"]
                 st.rerun()
             else:
                 st.warning(result.get("message") or "No items generated.")
 
-    # Preview of what algorithm would suggest (without writing)
-    with st.expander("Preview: what history thinks you need"):
-        recs = history_recommendations()
+    # Fetch after generate so the checklist always matches the latest list.
+    active = db.get_active_list()
+    recs = history_recommendations()
+
+    flash = st.session_state.generate_flash
+    if flash:
+        st.success(flash)
+        st.session_state.generate_flash = None
+
+    with st.expander("Preview: what history thinks you need", expanded=not active):
         if not recs:
             st.write(
                 "No restock suggestions yet. Upload a few receipts over time so the app "
@@ -197,10 +239,13 @@ def tab_shopping_list() -> None:
                 ],
                 use_container_width=True,
                 hide_index=True,
+                key=f"history_preview_{st.session_state.list_version}",
             )
 
     if active:
-        st.markdown(f"**Active list** · created {active['created_at']}")
+        st.markdown(
+            f"**Recommended list** · updated {active['created_at']}"
+        )
         render_checklist(active)
 
         st.divider()
@@ -231,10 +276,57 @@ def tab_shopping_list() -> None:
                 )
 
 
+def _process_receipt_photos(blobs: list[bytes]) -> None:
+    paths: list[str] = []
+    for blob in blobs:
+        paths.append(str(save_upload(blob)))
+    st.session_state.draft_image_paths = paths
+    st.session_state.draft_image_path = paths[0] if paths else None
+    if vision_available():
+        with st.spinner(
+            f"Reading {len(paths)} photo{'s' if len(paths) != 1 else ''}…"
+        ):
+            try:
+                parsed = parse_receipt_images([Path(p) for p in paths])
+                st.session_state.parsed_draft = parsed
+                found = len(parsed.get("items") or [])
+                skipped = parsed.get("skipped_items") or []
+                msg = (
+                    f"Found {found} grocery item(s) across "
+                    f"{len(paths)} photo{'s' if len(paths) != 1 else ''}. Review below."
+                )
+                if skipped:
+                    msg += " Skipped non-food: " + ", ".join(str(s) for s in skipped[:8])
+                    if len(skipped) > 8:
+                        msg += "…"
+                st.success(msg)
+            except Exception as exc:
+                st.session_state.parsed_draft = {
+                    "store_name": None,
+                    "purchase_date": date.today().isoformat(),
+                    "items": [],
+                    "notes": str(exc),
+                    "raw": {},
+                }
+                st.error(f"Could not parse automatically: {exc}")
+    else:
+        st.session_state.parsed_draft = {
+            "store_name": None,
+            "purchase_date": date.today().isoformat(),
+            "items": [],
+            "notes": "Manual entry (no API key)",
+            "raw": {},
+        }
+        st.info("Photos saved. Enter the items manually in the form below.")
+
+
 def tab_receipts() -> None:
     st.subheader("Receipts")
     st.caption(
-        "Upload a photo or use the camera. We’ll read the lines and add them to your history."
+        "Take or add as many photos as you need. They shrink on your phone and "
+        "aren’t read until you tap **Done — read receipts**. "
+        "Only food, drinks, and perishable groceries are saved — clothes and "
+        "other one-off items are skipped."
     )
 
     if not vision_available():
@@ -245,59 +337,39 @@ def tab_receipts() -> None:
 
     mode = st.radio(
         "How are you adding this receipt?",
-        ["📷 Live camera", "🖼️ Upload photo", "⌨️ Type items"],
+        ["📷 Photos", "⌨️ Type items"],
         horizontal=True,
     )
 
-    image_bytes: bytes | None = None
-    suffix = ".jpg"
+    if mode == "📷 Photos":
+        if st.session_state.parsed_draft is None:
+            result = photo_capture_widget(
+                key=f"capture_{st.session_state.capture_generation}"
+            )
+            nonce = result.get("nonce") if isinstance(result, dict) else None
+            if (
+                isinstance(result, dict)
+                and result.get("done")
+                and nonce
+                and nonce != st.session_state.last_capture_nonce
+            ):
+                st.session_state.last_capture_nonce = nonce
+                blobs = decode_capture_photos(result)
+                if not blobs:
+                    st.error("No photos arrived. Try **Take photo** again.")
+                else:
+                    _process_receipt_photos(blobs)
 
-    if mode == "📷 Live camera":
-        shot = st.camera_input("Take a photo of the receipt")
-        if shot is not None:
-            image_bytes = shot.getvalue()
-            suffix = ".jpg"
-    elif mode == "🖼️ Upload photo":
-        up = st.file_uploader(
-            "Choose a receipt image",
-            type=["jpg", "jpeg", "png"],
-        )
-        if up is not None:
-            image_bytes = up.getvalue()
-            name = (up.name or "receipt.jpg").lower()
-            suffix = ".png" if name.endswith(".png") else ".jpg"
-            st.image(image_bytes, caption="Preview", width=320)
-
-    if mode in ("📷 Live camera", "🖼️ Upload photo") and image_bytes:
-        if st.button("Read receipt", type="primary"):
-            path = save_upload(image_bytes, suffix=suffix)
-            st.session_state.draft_image_path = str(path)
-            if vision_available():
-                with st.spinner("Reading receipt…"):
+        paths = list(st.session_state.get("draft_image_paths") or [])
+        if paths:
+            st.caption(f"{len(paths)} photo(s) queued for this receipt.")
+            cols = st.columns(min(4, len(paths)))
+            for i, p in enumerate(paths):
+                with cols[i % len(cols)]:
                     try:
-                        parsed = parse_receipt_image(path)
-                        st.session_state.parsed_draft = parsed
-                        st.success(
-                            f"Found {len(parsed.get('items') or [])} item(s). Review below."
-                        )
-                    except Exception as exc:
-                        st.session_state.parsed_draft = {
-                            "store_name": None,
-                            "purchase_date": date.today().isoformat(),
-                            "items": [],
-                            "notes": str(exc),
-                            "raw": {},
-                        }
-                        st.error(f"Could not parse automatically: {exc}")
-            else:
-                st.session_state.parsed_draft = {
-                    "store_name": None,
-                    "purchase_date": date.today().isoformat(),
-                    "items": [],
-                    "notes": "Manual entry (no API key)",
-                    "raw": {},
-                }
-                st.info("Image saved. Enter the items manually in the form below.")
+                        st.image(p, width=140)
+                    except Exception:
+                        st.caption(Path(p).name)
 
     if mode == "⌨️ Type items":
         with st.form("typed_receipt"):
@@ -310,9 +382,12 @@ def tab_receipts() -> None:
             )
             notes = st.text_input("Notes (optional)")
             if st.form_submit_button("Save receipt", type="primary"):
-                items = parse_manual_lines(blob)
+                items, skipped = split_restock_items(parse_manual_lines(blob))
                 if not items:
-                    st.error("Add at least one item.")
+                    st.error(
+                        "Need at least one food or perishable item. "
+                        "Clothes and other one-offs are not saved."
+                    )
                 else:
                     rid = db.add_receipt(
                         image_path=None,
@@ -322,12 +397,19 @@ def tab_receipts() -> None:
                         raw={"source": "manual"},
                         items=items,
                     )
-                    st.success(f"Saved receipt #{rid} with {len(items)} item(s).")
-                    st.session_state.parsed_draft = None
+                    msg = f"Saved receipt #{rid} with {len(items)} grocery item(s)."
+                    if skipped:
+                        msg += " Skipped: " + ", ".join(skipped[:8])
+                    st.success(msg)
+                    _clear_photo_draft()
 
     draft = st.session_state.parsed_draft
     if draft is not None and mode != "⌨️ Type items":
         st.markdown("#### Review & save")
+        discard = st.button("Start over with new photos")
+        if discard:
+            _clear_photo_draft(reset_widget=True)
+            st.rerun()
         with st.form("save_parsed"):
             store = st.text_input("Store", value=draft.get("store_name") or "")
             default_day = date.today()
@@ -337,7 +419,6 @@ def tab_receipts() -> None:
                 except ValueError:
                     pass
             pdate = st.date_input("Purchase date", value=default_day)
-            # Editable text representation of items
             lines = []
             for it in draft.get("items") or []:
                 q = it.get("quantity") or 1
@@ -347,27 +428,32 @@ def tab_receipts() -> None:
                 else:
                     lines.append(f"{it['name']} x{q:g}")
             blob = st.text_area(
-                "Items (edit freely — one per line, use Name xQty unit)",
+                "Grocery items (edit freely — clothes and other non-food are dropped on save)",
                 value="\n".join(lines),
                 height=200,
             )
             notes = st.text_input("Notes", value=draft.get("notes") or "")
             if st.form_submit_button("Save to history", type="primary"):
-                items = parse_manual_lines(blob)
+                items, skipped = split_restock_items(parse_manual_lines(blob))
                 if not items:
-                    st.error("Need at least one item to save.")
+                    st.error(
+                        "Need at least one food or perishable item. "
+                        "Clothes and other one-offs are not saved."
+                    )
                 else:
                     rid = db.add_receipt(
-                        image_path=st.session_state.draft_image_path,
+                        image_path=_draft_image_path_value(),
                         store_name=store or None,
                         purchase_date=pdate.isoformat(),
                         notes=notes or None,
                         raw=draft.get("raw") or draft,
                         items=items,
                     )
-                    st.session_state.parsed_draft = None
-                    st.session_state.draft_image_path = None
-                    st.success(f"Saved receipt #{rid} with {len(items)} item(s).")
+                    _clear_photo_draft(reset_widget=True)
+                    msg = f"Saved receipt #{rid} with {len(items)} grocery item(s)."
+                    if skipped:
+                        msg += " Skipped: " + ", ".join(skipped[:8])
+                    st.success(msg)
                     st.rerun()
 
     st.divider()
@@ -464,12 +550,13 @@ def tab_about() -> None:
     st.subheader("How it works")
     st.markdown(
         """
-1. **Add receipts** with the camera or an upload (or type them).
-2. The app learns **how often** each item shows up and typical quantities.
-3. Press **Generate List** for items that look due.
-4. Shop with the **checklist**. Anything left unchecked is **carried to the next list**.
-5. If history also wants that item, **quantities are added together**.
-6. **Recipes** can dump their ingredients onto a generated list.
+1. **Add receipts** — take several photos, then tap Done (or type items).
+2. Only **food and perishable groceries** are kept (clothes and one-offs are skipped).
+3. The app learns **how often** each item shows up and typical quantities.
+4. Press **Generate List** for items that look due.
+5. Shop with the **checklist**. Anything left unchecked is **carried to the next list**.
+6. If history also wants that item, **quantities are added together**.
+7. **Recipes** can dump their ingredients onto a generated list.
         """
     )
     c1, c2, c3, c4 = st.columns(4)

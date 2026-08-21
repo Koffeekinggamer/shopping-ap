@@ -373,6 +373,12 @@ div[data-testid="stMetric"] [data-testid="stMetricValue"] {
   border: var(--border-w) solid var(--card-border);
 }
 
+iframe[title="photo_capture"] {
+  width: 100% !important;
+  border: none !important;
+  background: transparent !important;
+}
+
 /* Camera preview: full width phone, constrained tablet+ */
 [data-testid="stCameraInput"] img,
 [data-testid="stImage"] img {
