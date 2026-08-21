@@ -57,35 +57,42 @@ def _init() -> None:
         st.session_state.generate_flash = None
 
 
+def _short_when(value: str | None) -> str:
+    if not value:
+        return ""
+    try:
+        dt = datetime.fromisoformat(str(value)[:19])
+        return dt.strftime("%b %d, %I:%M %p").replace(" 0", " ")
+    except ValueError:
+        return str(value)[:16]
+
+
 def login_page() -> None:
     st.markdown(
         """
         <div class="domus-hero">
           <h1>🛒 Domus Shopping</h1>
-          <p>Receipts in → smart lists out. Built for your kitchen rhythm.</p>
+          <p>Receipts in → smart lists out.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    col, _ = st.columns([1, 1])
-    with col:
-        with st.form("login_form"):
-            st.subheader("Sign in")
-            user = st.text_input("Username", value="", autocomplete="username")
-            pw = st.text_input(
-                "Password", type="password", value="", autocomplete="current-password"
-            )
-            submitted = st.form_submit_button("Enter", use_container_width=True, type="primary")
-            if submitted:
-                # Username is case-insensitive; strip whitespace on both fields
-                ok_user = user.strip().lower() == APP_USERNAME.strip().lower()
-                ok_pw = pw.strip() == APP_PASSWORD.strip()
-                if ok_user and ok_pw:
-                    st.session_state.authenticated = True
-                    st.rerun()
-                else:
-                    st.error("That username or password doesn’t match.")
-                    st.caption("Hint: username **Domus** (any capitalization) · password **1208**")
+    with st.form("login_form"):
+        st.subheader("Sign in")
+        user = st.text_input("Username", value="", autocomplete="username")
+        pw = st.text_input(
+            "Password", type="password", value="", autocomplete="current-password"
+        )
+        submitted = st.form_submit_button("Enter", use_container_width=True, type="primary")
+        if submitted:
+            ok_user = user.strip().lower() == APP_USERNAME.strip().lower()
+            ok_pw = pw.strip() == APP_PASSWORD.strip()
+            if ok_user and ok_pw:
+                st.session_state.authenticated = True
+                st.rerun()
+            else:
+                st.error("That username or password doesn’t match.")
+                st.caption("Hint: username **Domus** · password **1208**")
 
 
 def save_upload(file_bytes: bytes, suffix: str = ".jpg") -> Path:
@@ -140,18 +147,16 @@ def render_checklist(active: dict) -> None:
         unit = f" {item['unit']}" if item.get("unit") else ""
         qty = item.get("quantity")
         qty_txt = f"{qty:g}{unit}" if qty else ""
-        title = item["name"]
-        if qty_txt:
-            title = f"{item['name']} · {qty_txt}"
         done_cls = "done" if item["checked"] else ""
         reason = item.get("reason") or ""
         src = item.get("source") or ""
-        title_h = html.escape(title)
+        title_h = html.escape(item["name"])
+        qty_h = html.escape(qty_txt)
         reason_h = html.escape(reason)
         src_h = html.escape(src)
+        qty_html = f"<span class='qty-pill'>{qty_h}</span>" if qty_h else ""
 
-        # Mobile card: checkbox + title on one row, meta underneath
-        left, right = st.columns([0.14, 0.86])
+        left, right = st.columns([0.16, 0.84], gap="small")
         with left:
             checked = st.checkbox(
                 "done",
@@ -165,7 +170,10 @@ def render_checklist(active: dict) -> None:
             st.markdown(
                 f"""
                 <div class="list-card {done_cls}">
-                  <div class="item-title">{title_h}</div>
+                  <div class="item-head">
+                    <div class="item-title">{title_h}</div>
+                    {qty_html}
+                  </div>
                   {meta}
                   {pill}
                 </div>
@@ -179,8 +187,9 @@ def render_checklist(active: dict) -> None:
 
 def tab_shopping_list() -> None:
     st.subheader("Shopping list")
+    active_now = db.get_active_list()
 
-    with st.expander("Generate List settings", expanded=True):
+    with st.expander("List options", expanded=not bool(active_now)):
         include_history = st.checkbox(
             "Use purchase frequency from receipts",
             value=True,
@@ -198,20 +207,19 @@ def tab_shopping_list() -> None:
         )
         recipe_ids = [recipe_map[s] for s in selected]
 
-        if st.button("✨ Generate List", type="primary", use_container_width=True):
-            result = generate_list(
-                include_history=include_history,
-                include_carryover=include_carryover,
-                recipe_ids=recipe_ids or None,
-            )
-            if result.get("list_id"):
-                st.session_state.list_version = int(st.session_state.list_version) + 1
-                st.session_state.generate_flash = result["message"]
-                st.rerun()
-            else:
-                st.warning(result.get("message") or "No items generated.")
+    if st.button("✨ Generate List", type="primary", use_container_width=True):
+        result = generate_list(
+            include_history=include_history,
+            include_carryover=include_carryover,
+            recipe_ids=recipe_ids or None,
+        )
+        if result.get("list_id"):
+            st.session_state.list_version = int(st.session_state.list_version) + 1
+            st.session_state.generate_flash = result["message"]
+            st.rerun()
+        else:
+            st.warning(result.get("message") or "No items generated.")
 
-    # Fetch after generate so the checklist always matches the latest list.
     active = db.get_active_list()
     recs = history_recommendations()
 
@@ -220,51 +228,51 @@ def tab_shopping_list() -> None:
         st.success(flash)
         st.session_state.generate_flash = None
 
-    with st.expander("Preview: what history thinks you need", expanded=not active):
-        if not recs:
-            st.write(
-                "No restock suggestions yet. Upload a few receipts over time so the app "
-                "can learn your rhythm."
-            )
-        else:
-            st.dataframe(
-                [
-                    {
-                        "Item": r["name"],
-                        "Qty": r["quantity"],
-                        "Unit": r.get("unit") or "",
-                        "Why": r["reason"],
-                    }
-                    for r in recs
-                ],
-                use_container_width=True,
-                hide_index=True,
-                key=f"history_preview_{st.session_state.list_version}",
-            )
-
     if active:
+        when = _short_when(active.get("created_at"))
         st.markdown(
-            f"**Recommended list** · updated {active['created_at']}"
+            f"<div class='section-label'>Recommended list"
+            f"{f' · {html.escape(when)}' if when else ''}</div>",
+            unsafe_allow_html=True,
         )
         render_checklist(active)
 
-        st.divider()
-        st.markdown("#### Add one more item")
-        with st.form("manual_add"):
-            a1, a2, a3 = st.columns([3, 1, 1])
-            m_name = a1.text_input("Item name")
-            m_qty = a2.number_input("Qty", min_value=0.25, value=1.0, step=0.25)
-            m_unit = a3.text_input("Unit", placeholder="each")
-            if st.form_submit_button("Add to list"):
-                if m_name.strip():
-                    db.add_manual_list_item(
-                        int(active["id"]), m_name, float(m_qty), m_unit or None
-                    )
-                    st.rerun()
-                else:
-                    st.error("Enter an item name.")
+        with st.expander("Add one more item"):
+            with st.form("manual_add"):
+                m_name = st.text_input("Item name")
+                a2, a3 = st.columns(2)
+                m_qty = a2.number_input("Qty", min_value=0.25, value=1.0, step=0.25)
+                m_unit = a3.text_input("Unit", placeholder="each")
+                if st.form_submit_button("Add to list"):
+                    if m_name.strip():
+                        db.add_manual_list_item(
+                            int(active["id"]), m_name, float(m_qty), m_unit or None
+                        )
+                        st.rerun()
+                    else:
+                        st.error("Enter an item name.")
     else:
-        st.info("No active list yet. Capture some receipts, then press **Generate List**.")
+        st.info("No list yet. Add receipts, then tap **Generate List**.")
+
+    with st.expander("What history thinks you need", expanded=not active):
+        if not recs:
+            st.write("No restock suggestions yet. Add a few grocery receipts first.")
+        else:
+            for r in recs:
+                unit = f" {r.get('unit')}" if r.get("unit") else ""
+                qty = f"{r['quantity']:g}{unit}"
+                st.markdown(
+                    f"""
+                    <div class="list-card rec-card">
+                      <div class="item-head">
+                        <div class="item-title">{html.escape(r['name'])}</div>
+                        <span class="qty-pill">{html.escape(qty)}</span>
+                      </div>
+                      <div class="item-meta">{html.escape(r.get('reason') or '')}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
     past = db.list_past_lists(8)
     if past:
@@ -322,12 +330,7 @@ def _process_receipt_photos(blobs: list[bytes]) -> None:
 
 def tab_receipts() -> None:
     st.subheader("Receipts")
-    st.caption(
-        "Take or add as many photos as you need. They shrink on your phone and "
-        "aren’t read until you tap **Done — read receipts**. "
-        "Only food, drinks, and perishable groceries are saved — clothes and "
-        "other one-off items are skipped."
-    )
+    st.caption("Snap photos, then tap Done. Only food and perishable groceries are saved.")
 
     if not vision_available():
         st.warning(
@@ -336,9 +339,10 @@ def tab_receipts() -> None:
         )
 
     mode = st.radio(
-        "How are you adding this receipt?",
+        "Add receipt",
         ["📷 Photos", "⌨️ Type items"],
         horizontal=True,
+        label_visibility="collapsed",
     )
 
     if mode == "📷 Photos":
@@ -363,11 +367,11 @@ def tab_receipts() -> None:
         paths = list(st.session_state.get("draft_image_paths") or [])
         if paths:
             st.caption(f"{len(paths)} photo(s) queued for this receipt.")
-            cols = st.columns(min(4, len(paths)))
+            cols = st.columns(min(3, len(paths)))
             for i, p in enumerate(paths):
                 with cols[i % len(cols)]:
                     try:
-                        st.image(p, width=140)
+                        st.image(p, use_container_width=True)
                     except Exception:
                         st.caption(Path(p).name)
 
@@ -428,9 +432,9 @@ def tab_receipts() -> None:
                 else:
                     lines.append(f"{it['name']} x{q:g}")
             blob = st.text_area(
-                "Grocery items (edit freely — clothes and other non-food are dropped on save)",
+                "Grocery items (one per line)",
                 value="\n".join(lines),
-                height=200,
+                height=180,
             )
             notes = st.text_input("Notes", value=draft.get("notes") or "")
             if st.form_submit_button("Save to history", type="primary"):
@@ -468,19 +472,15 @@ def tab_receipts() -> None:
             f"{r.get('purchase_date') or r['created_at'][:10]} · {r['item_count']} items"
         ):
             items = db.get_receipt_items(int(r["id"]))
-            st.dataframe(
-                [
-                    {
-                        "Item": i["name"],
-                        "Qty": i["quantity"],
-                        "Unit": i.get("unit") or "",
-                        "Price": i.get("price"),
-                    }
-                    for i in items
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
+            for i in items:
+                unit = f" {i.get('unit')}" if i.get("unit") else ""
+                qty = f"{i['quantity']:g}{unit}" if i.get("quantity") else ""
+                price = f" · ${i['price']:.2f}" if i.get("price") is not None else ""
+                st.markdown(
+                    f"<div class='hist-line'><strong>{html.escape(i['name'])}</strong>"
+                    f"{f' · {html.escape(qty)}' if qty else ''}{price}</div>",
+                    unsafe_allow_html=True,
+                )
             if st.button("Delete receipt", key=f"del_r_{r['id']}"):
                 db.delete_receipt(int(r["id"]))
                 st.rerun()
@@ -488,10 +488,7 @@ def tab_receipts() -> None:
 
 def tab_recipes() -> None:
     st.subheader("Recipes")
-    st.caption(
-        "Save recipes with ingredients. Select them when generating a list to pull "
-        "those items onto the shopping list."
-    )
+    st.caption("Save ingredients, then add them when you generate a list.")
 
     with st.form("new_recipe"):
         name = st.text_input("Recipe name")
@@ -526,18 +523,14 @@ def tab_recipes() -> None:
     for r in recipes:
         with st.expander(f"{r['name']} · {r['ingredient_count']} ingredients"):
             ings = db.get_recipe_ingredients(int(r["id"]))
-            st.dataframe(
-                [
-                    {
-                        "Ingredient": i["name"],
-                        "Qty": i["quantity"],
-                        "Unit": i.get("unit") or "",
-                    }
-                    for i in ings
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
+            for i in ings:
+                unit = f" {i.get('unit')}" if i.get("unit") else ""
+                qty = f"{i['quantity']:g}{unit}" if i.get("quantity") else ""
+                st.markdown(
+                    f"<div class='hist-line'><strong>{html.escape(i['name'])}</strong>"
+                    f"{f' · {html.escape(qty)}' if qty else ''}</div>",
+                    unsafe_allow_html=True,
+                )
             if r.get("notes"):
                 st.write(r["notes"])
             if st.button("Delete recipe", key=f"del_recipe_{r['id']}"):
@@ -559,11 +552,12 @@ def tab_about() -> None:
 7. **Recipes** can dump their ingredients onto a generated list.
         """
     )
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Receipts", stats["receipts"])
-    c2.metric("Line items", stats["receipt_items"])
-    c3.metric("Recipes", stats["recipes"])
-    c4.metric("Lists", stats["lists"])
+    r1, r2 = st.columns(2)
+    r1.metric("Receipts", stats["receipts"])
+    r2.metric("Line items", stats["receipt_items"])
+    r3, r4 = st.columns(2)
+    r3.metric("Recipes", stats["recipes"])
+    r4.metric("Lists", stats["lists"])
     st.caption(f"Data file: `{stats['db_path']}`")
     if st.button("Log out"):
         st.session_state.authenticated = False
@@ -580,13 +574,13 @@ def main() -> None:
         """
         <div class="domus-hero">
           <h1>🛒 Domus Shopping</h1>
-          <p>Welcome back — capture receipts, generate lists, check things off.</p>
+          <p>Capture receipts · generate lists · check things off</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    t1, t2, t3, t4 = st.tabs(["🛍️ List", "🧾 Receipts", "👩‍🍳 Recipes", "ℹ️ About"])
+    t1, t2, t3, t4 = st.tabs(["List", "Receipts", "Recipes", "About"])
     with t1:
         tab_shopping_list()
     with t2:

@@ -6,17 +6,17 @@
   <title>Receipt photos</title>
   <style>
     :root {
-      --ink: #1a1f4a;
-      --ink-soft: #2e3568;
-      --muted: #4a5280;
-      --card: #f7f8ff;
-      --border: #9aa3d9;
-      --accent: #2f3680;
-      --accent-hover: #1e245c;
+      --ink: #10152e;
+      --ink-soft: #1c2350;
+      --muted: #2f3766;
+      --card: #ffffff;
+      --border: #5d68b0;
+      --accent: #1e245c;
+      --accent-hover: #12173d;
       --danger: #8b2d3a;
-      --ok: #2a6b4a;
+      --ok: #1f6b45;
       --radius: 14px;
-      --touch: 48px;
+      --touch: 52px;
       --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     * { box-sizing: border-box; }
@@ -33,8 +33,9 @@
     .hint {
       margin: 0;
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.98rem;
       line-height: 1.4;
+      font-weight: 600;
     }
     .actions {
       display: grid;
@@ -46,10 +47,10 @@
       align-items: center;
       justify-content: center;
       min-height: var(--touch);
-      padding: 0.7rem 0.9rem;
+      padding: 0.75rem 0.9rem;
       border-radius: 12px;
-      font-weight: 650;
-      font-size: 0.98rem;
+      font-weight: 750;
+      font-size: 1.02rem;
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
@@ -76,9 +77,9 @@
       clip: rect(0, 0, 0, 0);
     }
     .status {
-      font-size: 0.88rem;
+      font-size: 0.98rem;
       color: var(--ink-soft);
-      font-weight: 600;
+      font-weight: 750;
       min-height: 1.2em;
     }
     .status.error { color: var(--danger); font-weight: 700; }
@@ -117,8 +118,8 @@
       position: absolute;
       right: 4px;
       top: 4px;
-      width: 28px;
-      height: 28px;
+      width: 36px;
+      height: 36px;
       border: none;
       border-radius: 999px;
       background: rgba(26, 31, 74, 0.88);
@@ -141,13 +142,19 @@
       object-fit: cover;
     }
     .live-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (pointer: coarse) {
+      #liveBtn { display: none; }
+    }
+    @media (max-width: 380px) {
+      .actions { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <p class="hint">
-      Snap as many photos as you need (front, back, extra pages). Photos stay on this
-      phone until you tap <strong>Done — read receipts</strong>.
+      Take as many shots as you need. Nothing is sent until you tap
+      <strong>Done — read receipts</strong>.
     </p>
     <div class="actions">
       <button type="button" class="btn primary" id="takeBtn">📷 Take photo</button>

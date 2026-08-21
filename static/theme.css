@@ -5,24 +5,24 @@
 
 /* ── Design tokens (phone defaults) ─────────────────────────────── */
 :root {
-  --bg: #c5cbef;
-  --bg-deep: #b4bce8;
-  --ink: #1a1f4a;
-  --ink-soft: #2e3568;
-  --muted: #4a5280;
-  --card: #f7f8ff;
-  --card-border: #9aa3d9;
-  --accent: #2f3680;
-  --accent-hover: #1e245c;
-  --pill-bg: #e4e8fa;
-  --pill-ink: #252b5c;
-  --done: #5a618c;
-  --hero-from: #2a3178;
-  --hero-mid: #4a55a8;
-  --hero-to: #8b93d6;
-  --hero-sub: #e8ebff;
-  --shadow: 0 2px 10px rgba(30, 36, 92, 0.1);
-  --shadow-hero: 0 6px 18px rgba(30, 36, 92, 0.22);
+  --bg: #b7bfe8;
+  --bg-deep: #9aa6dc;
+  --ink: #10152e;
+  --ink-soft: #1c2350;
+  --muted: #2f3766;
+  --card: #ffffff;
+  --card-border: #5d68b0;
+  --accent: #1e245c;
+  --accent-hover: #12173d;
+  --pill-bg: #1e245c;
+  --pill-ink: #ffffff;
+  --done: #3d456f;
+  --hero-from: #12173d;
+  --hero-mid: #1e245c;
+  --hero-to: #3a4494;
+  --hero-sub: #eef0ff;
+  --shadow: 0 2px 10px rgba(16, 21, 46, 0.16);
+  --shadow-hero: 0 8px 20px rgba(16, 21, 46, 0.28);
 
   --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -34,24 +34,24 @@
   --space-4: clamp(1rem, 2.6vw, 1.5rem);
   --space-5: clamp(1.25rem, 3.2vw, 2rem);
 
-  --pad-x: clamp(0.7rem, 3.2vw, 2rem);
-  --pad-y: clamp(0.6rem, 2vw, 1.25rem);
+  --pad-x: clamp(0.55rem, 3vw, 2rem);
+  --pad-y: clamp(0.45rem, 1.8vw, 1.1rem);
   --content-max: min(100%, 42rem);
   --radius: clamp(12px, 2.2vw, 16px);
   --radius-sm: clamp(10px, 1.8vw, 12px);
-  --touch: clamp(44px, 7vw, 48px);
+  --touch: clamp(48px, 8vw, 52px);
   --border-w: 1.5px;
 
-  --fs-caption: clamp(0.75rem, 0.7rem + 0.35vw, 0.875rem);
-  --fs-body: clamp(0.95rem, 0.9rem + 0.35vw, 1.05rem);
-  --fs-label: clamp(0.88rem, 0.84rem + 0.25vw, 0.98rem);
-  --fs-h3: clamp(1.05rem, 0.95rem + 0.55vw, 1.3rem);
-  --fs-h2: clamp(1.15rem, 1rem + 0.7vw, 1.45rem);
-  --fs-h1: clamp(1.3rem, 1.1rem + 1vw, 1.85rem);
-  --fs-metric: clamp(1.2rem, 1.05rem + 0.7vw, 1.55rem);
-  --fs-item: clamp(1rem, 0.95rem + 0.35vw, 1.15rem);
-  --fs-tab: clamp(0.88rem, 0.84rem + 0.3vw, 1rem);
-  --fs-input: 16px; /* ≥16px avoids iOS zoom; tablet+ can stay 16 */
+  --fs-caption: clamp(0.82rem, 0.78rem + 0.35vw, 0.95rem);
+  --fs-body: clamp(1rem, 0.96rem + 0.35vw, 1.08rem);
+  --fs-label: clamp(0.95rem, 0.9rem + 0.3vw, 1.05rem);
+  --fs-h3: clamp(1.12rem, 1.02rem + 0.55vw, 1.35rem);
+  --fs-h2: clamp(1.22rem, 1.08rem + 0.7vw, 1.5rem);
+  --fs-h1: clamp(1.4rem, 1.2rem + 1vw, 1.9rem);
+  --fs-metric: clamp(1.3rem, 1.15rem + 0.7vw, 1.65rem);
+  --fs-item: clamp(1.08rem, 1.02rem + 0.4vw, 1.22rem);
+  --fs-tab: clamp(0.95rem, 0.9rem + 0.3vw, 1.05rem);
+  --fs-input: 16px; /* ≥16px avoids iOS zoom */
 
   --lh-tight: 1.2;
   --lh-body: 1.45;
@@ -259,16 +259,20 @@ label {
 
 [data-testid="stTabs"] button[role="tab"] {
   color: var(--ink-soft) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   font-size: var(--fs-tab) !important;
-  padding: clamp(0.55rem, 1.5vw, 0.75rem) clamp(0.7rem, 2vw, 1.1rem) !important;
+  padding: 0.7rem 1rem !important;
   white-space: nowrap;
   min-height: var(--touch);
+  flex: 1 0 auto;
+  background: transparent !important;
 }
 
 [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-  color: var(--ink) !important;
-  font-weight: 750 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  background: var(--accent) !important;
+  border-radius: 999px !important;
 }
 
 @media (min-width: 768px) {
@@ -427,31 +431,80 @@ iframe[title="photo_capture"] {
   background: var(--card);
   border: var(--border-w) solid var(--card-border);
   border-radius: var(--radius);
-  padding: clamp(0.65rem, 1.6vw, 0.95rem) clamp(0.75rem, 1.8vw, 1.05rem);
-  margin: 0 0 var(--space-2) 0;
+  padding: 0.8rem 0.85rem;
+  margin: 0;
   box-shadow: var(--shadow);
   min-height: var(--touch);
 }
 
 .list-card.done {
-  opacity: 0.72;
+  opacity: 1;
   background: #eef0fa;
+}
+
+.list-card .item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem;
 }
 
 .list-card .item-title {
   color: var(--ink);
   font-size: var(--fs-item);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   line-height: 1.25;
   margin: 0;
   word-break: break-word;
+  flex: 1;
 }
 
 .list-card.done .item-title {
   color: var(--done);
   text-decoration: line-through;
-  font-weight: 600;
+  font-weight: 650;
+}
+
+.qty-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.list-card.done .qty-pill {
+  background: #c5cae8;
+  color: var(--done);
+}
+
+.section-label {
+  color: var(--ink);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0.35rem 0 0.55rem;
+}
+
+.hist-line {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+  margin: 0 0 0.4rem;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 .list-card .item-meta {
@@ -464,20 +517,45 @@ iframe[title="photo_capture"] {
 
 .source-pill {
   display: inline-block;
-  background: var(--pill-bg);
-  color: var(--pill-ink);
+  background: #e8ebff;
+  color: var(--accent);
   border-radius: 999px;
   padding: 0.18rem 0.6rem;
-  font-size: clamp(0.68rem, 0.65rem + 0.2vw, 0.78rem);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  margin-top: 0.4rem;
+  margin-top: 0.35rem;
 }
 
-/* Checklist row: keep checkbox aligned with card */
+/* Checklist row: checkbox + card stay on one line */
 div[data-testid="stHorizontalBlock"]:has(.list-card) {
-  align-items: stretch;
+  align-items: stretch !important;
+  flex-wrap: nowrap !important;
+  gap: 0.45rem !important;
+  margin-bottom: 0.45rem !important;
+}
+
+div[data-testid="stHorizontalBlock"]:has(.list-card) > div:first-child {
+  flex: 0 0 3.1rem !important;
+  width: 3.1rem !important;
+  min-width: 3.1rem !important;
+  max-width: 3.1rem !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+div[data-testid="stHorizontalBlock"]:has(.list-card) [data-testid="stCheckbox"] {
+  transform: scale(1.45);
+  transform-origin: center center;
+  display: flex;
+  justify-content: center;
+}
+
+div[data-testid="stHorizontalBlock"]:has(.list-card) [data-testid="stCheckbox"] label {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 /* ── Radio chips ────────────────────────────────────────────────── */
@@ -490,8 +568,22 @@ div[role="radiogroup"] label {
   background: var(--card) !important;
   border: var(--border-w) solid var(--card-border) !important;
   border-radius: 999px !important;
-  padding: 0.4rem 0.85rem !important;
-  min-height: calc(var(--touch) * 0.85);
+  padding: 0.55rem 1rem !important;
+  min-height: var(--touch);
+  color: var(--ink) !important;
+  font-weight: 750 !important;
+}
+
+div[role="radiogroup"] label:has(input:checked) {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+div[role="radiogroup"] label:has(input:checked) p,
+div[role="radiogroup"] label:has(input:checked) span,
+div[role="radiogroup"] label:has(input:checked) div {
+  color: #ffffff !important;
 }
 
 /* ── Chrome: hide clutter on touch / show lightly on desktop ────── */
@@ -547,5 +639,80 @@ footer {
 @media (pointer: coarse) {
   :root {
     --touch: max(48px, var(--touch));
+  }
+}
+
+.stApp,
+[data-testid="stAppViewContainer"] {
+  overflow-x: hidden !important;
+}
+
+.list-card.rec-card {
+  margin-bottom: 0.5rem;
+}
+
+iframe[src*="photo_capture"],
+iframe[title*="photo_capture"] {
+  width: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  min-height: 270px;
+}
+
+[data-testid="stDecoration"],
+.stDeployButton,
+[data-testid="stStatusWidget"] {
+  display: none !important;
+}
+
+@media (max-width: 767px) {
+  header[data-testid="stHeader"] {
+    background: transparent !important;
+    height: 1.6rem !important;
+  }
+  [data-testid="stToolbar"],
+  .stAppToolbar {
+    display: none !important;
+  }
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-top: 0.35rem !important;
+    padding-left: max(0.55rem, env(safe-area-inset-left)) !important;
+    padding-right: max(0.55rem, env(safe-area-inset-right)) !important;
+  }
+  [data-testid="stVerticalBlock"] {
+    gap: 0.5rem !important;
+  }
+  .domus-hero {
+    padding: 0.75rem 0.9rem !important;
+    margin-bottom: 0.55rem !important;
+  }
+  .domus-hero h1 {
+    font-size: 1.38rem !important;
+  }
+  [data-testid="stTabs"] [role="tablist"] {
+    background: var(--card);
+    border: 1.5px solid var(--card-border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  [data-testid="stTabs"] button[role="tab"] {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0.6rem 0.4rem !important;
+    font-size: 0.92rem !important;
+  }
+  [data-testid="stExpander"] summary {
+    font-size: 1rem !important;
+    font-weight: 750 !important;
+    min-height: 44px;
+  }
+  [data-testid="stForm"] [data-testid="stHorizontalBlock"] {
+    flex-direction: column !important;
+    gap: 0.45rem !important;
+  }
+  [data-testid="stAlert"] {
+    font-size: 0.95rem !important;
   }
 }
